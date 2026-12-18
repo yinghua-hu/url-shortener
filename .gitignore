@@ -2,3 +2,4 @@ target/
 .orchestrator/
 *.pdf
 .env
+.idea/

@@ -1,0 +1,55 @@
+openapi: 3.0.3
+info: {title: URL shortener, version: 1.2.0}
+paths:
+  /api/links:
+    post:
+      summary: Create a short link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: {type: string, maxLength: 2048}
+                alias: {type: string, pattern: '^[A-Za-z0-9_-]{3,32}$', description: 'api and health are reserved'}
+                ttlSeconds: {type: integer, minimum: 1, maximum: 315360000}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Link'}}}}
+        '400': {description: 'Invalid URL, alias or body; local, private and user-info URLs are refused'}
+        '409': {description: Alias in use}
+        '413': {description: Body too large}
+        '429': {description: Rate limited; see Retry-After}
+  /{code}:
+    get:
+      summary: Redirect
+      parameters: [{name: code, in: path, required: true, schema: {type: string}}]
+      responses:
+        '302': {description: Redirect to the stored URL}
+        '404': {description: Unknown code}
+        '410': {description: Link has expired}
+  /api/links/{code}/stats:
+    get:
+      summary: Usage of one link
+      parameters: [{name: code, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Link'}}}}
+        '404': {description: Unknown code}
+  /health:
+    get:
+      summary: Liveness
+      responses:
+        '200': {description: Up}
+components:
+  schemas:
+    Link:
+      type: object
+      properties:
+        code: {type: string}
+        url: {type: string}
+        shortPath: {type: string}
+        createdAt: {type: integer, format: int64}
+        clicks: {type: integer, format: int64}
+        lastAccessedAt: {type: integer, format: int64}
+        expiresAt: {type: integer, format: int64, description: '0 means never'}

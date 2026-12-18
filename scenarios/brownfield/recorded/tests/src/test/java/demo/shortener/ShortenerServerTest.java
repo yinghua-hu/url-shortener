@@ -1,0 +1,125 @@
+package demo.shortener;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.Clock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ShortenerServerTest {
+    @TempDir
+    Path data;
+
+    private final HttpClient client = HttpClient.newHttpClient();
+    private ShortenerServer server;
+
+    @BeforeEach
+    void start() throws IOException {
+        server = ShortenerServer.start(0, data, new RateLimiter(5, 0.001, Clock.systemUTC()), Clock.systemUTC());
+    }
+
+    @AfterEach
+    void stop() {
+        server.close();
+    }
+
+    private HttpResponse<String> send(String method, String path, String body) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path))
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private JsonNode json(HttpResponse<String> response) throws IOException {
+        return new ObjectMapper().readTree(response.body());
+    }
+
+    @Test
+    void createsRedirectsAndCounts() throws Exception {
+        var created = send("POST", "/api/links", "{\"url\":\"https://example.com/a?b=1\"}");
+        assertEquals(201, created.statusCode());
+        String code = json(created).get("code").asText();
+
+        var redirect = send("GET", "/" + code, null);
+        assertEquals(302, redirect.statusCode());
+        assertEquals("https://example.com/a?b=1", redirect.headers().firstValue("Location").orElseThrow());
+
+        var stats = json(send("GET", "/api/links/" + code + "/stats", null));
+        assertEquals(1, stats.get("clicks").asLong());
+        assertTrue(stats.get("lastAccessedAt").asLong() > 0);
+    }
+
+    @Test
+    void linksAndCountsSurviveRestartEvenAfterAPartialWrite() throws Exception {
+        send("POST", "/api/links", "{\"url\":\"https://example.com\",\"alias\":\"keep\"}");
+        send("GET", "/keep", null);
+        stop();
+        Files.writeString(data.resolve("links.jsonl"), "{\"type\":\"cre", StandardOpenOption.APPEND);
+        start();
+
+        assertEquals(1, json(send("GET", "/api/links/keep/stats", null)).get("clicks").asLong());
+        assertEquals(201, send("POST", "/api/links", "{\"url\":\"https://example.com\",\"alias\":\"next\"}").statusCode());
+        stop();
+        start();
+        assertEquals(302, send("GET", "/next", null).statusCode());
+    }
+
+    @Test
+    void rejectsBadInput() throws Exception {
+        assertEquals(400, send("POST", "/api/links", "{\"url\":\"javascript:alert(1)\"}").statusCode());
+        assertEquals(400, send("POST", "/api/links", "not json").statusCode());
+        assertEquals(404, send("GET", "/missing", null).statusCode());
+        send("POST", "/api/links", "{\"url\":\"https://example.com\",\"alias\":\"mine\"}");
+        assertEquals(409, send("POST", "/api/links", "{\"url\":\"https://example.org\",\"alias\":\"mine\"}").statusCode());
+    }
+
+    @Test
+    void expiredLinksReturnGoneButKeepStats() throws Exception {
+        send("POST", "/api/links", "{\"url\":\"https://example.com\",\"alias\":\"brief\",\"ttlSeconds\":1}");
+        assertEquals(302, send("GET", "/brief", null).statusCode());
+        Thread.sleep(1100);
+        assertEquals(410, send("GET", "/brief", null).statusCode());
+        assertEquals(1, json(send("GET", "/api/links/brief/stats", null)).get("clicks").asLong());
+    }
+
+    @Test
+    void rejectsReservedAliasAndBadLifetime() throws Exception {
+        assertEquals(400, send("POST", "/api/links", "{\"url\":\"https://example.com\",\"alias\":\"health\"}").statusCode());
+        assertEquals(400, send("POST", "/api/links", "{\"url\":\"https://example.com\",\"ttlSeconds\":0}").statusCode());
+        assertEquals(400, send("POST", "/api/links", "{\"url\":\"https://example.com\",\"ttlSeconds\":\"soon\"}").statusCode());
+    }
+
+    @Test
+    void readsJournalsWrittenBeforeExpiryExisted() throws Exception {
+        stop();
+        Files.writeString(data.resolve("links.jsonl"),
+                "{\"type\":\"create\",\"code\":\"old\",\"url\":\"https://example.com\",\"at\":1}\n");
+        start();
+        assertEquals(302, send("GET", "/old", null).statusCode());
+    }
+
+    @Test
+    void limitsCreateRate() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            assertEquals(201, send("POST", "/api/links", "{\"url\":\"https://example.com\"}").statusCode());
+        }
+        var limited = send("POST", "/api/links", "{\"url\":\"https://example.com\"}");
+        assertEquals(429, limited.statusCode());
+        assertTrue(limited.headers().firstValue("Retry-After").isPresent());
+    }
+}

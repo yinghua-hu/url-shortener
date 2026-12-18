@@ -170,7 +170,9 @@ public final class Orchestrator {
             problem = e.toString();
         }
         log.append(runId, Type.ATTEMPT_FAILED, stage.id(), ENGINE, label + ": " + problem);
-        undo(runId, stage, agent, inputs);
+        if (undo(runId, stage, agent, inputs)) {
+            log.append(runId, Type.ROLLED_BACK, stage.id(), ENGINE, "undid failed " + label);
+        }
         return false;
     }
 
