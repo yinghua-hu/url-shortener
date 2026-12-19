@@ -61,6 +61,22 @@ In a second terminal, call the service:
 
 The `\"` escaping is for Windows PowerShell 5.1. In PowerShell 7.3 or later, write plain `"` inside the single quotes.
 
+### Rate limit
+
+Creating links is limited per client address to a burst of 20, refilling at 5 per second. Redirects, statistics and health checks are not limited. With a server running, in the second terminal:
+
+    # 40 create requests in quick succession: about 20 return 201, then 429
+    curl.exe -s -o NUL -w "%{http_code} " -H "Content-Type: application/json" -d '{\"url\":\"https://example.com\"}' "http://127.0.0.1:8080/api/links?n=[1-40]"
+
+    # run straight afterwards to show the rejection: 429, Retry-After: 1, rate limit exceeded
+    curl.exe -s -i -H "Content-Type: application/json" -d '{\"url\":\"https://example.com\"}' "http://127.0.0.1:8080/api/links?n=[1-10]"
+
+    # after 4 seconds the full burst is available again
+    Start-Sleep 4
+    curl.exe -s -i -H "Content-Type: application/json" -d '{\"url\":\"https://example.com\"}' http://127.0.0.1:8080/api/links
+
+`[1-40]` makes `curl` repeat the request 40 times. Each successful request saves a link.
+
 ### Brownfield: change the existing service
 
 This scenario adds an optional link lifetime and fixes a bug where the alias `health` was accepted but never redirected. It starts from the recorded greenfield code, so you don't need to run greenfield first. Stop the greenfield server (Ctrl+C) to free port 8080.
