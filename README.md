@@ -37,6 +37,79 @@ Try the controls:
 
 Delete `.orchestrator/<scenario>` to start a scenario over. Use a fresh directory per fault experiment.
 
+## Demo walkthrough (Windows PowerShell)
+
+From the repository root, build and run the pipeline, approving the two high-impact steps:
+
+    .\mvnw.cmd -q package -DskipTests
+    .\demo run greenfield                              # stops for design approval
+    .\demo approve greenfield design --by alice
+    .\demo run greenfield                              # stops for release approval
+    .\demo approve greenfield release --by alice
+    .\demo run greenfield                              # releases
+    .\demo status greenfield
+    .\demo serve greenfield                            # serves on port 8080; leave it running
+
+In a second terminal, call the service:
+
+    # create a short link with the alias "demo"
+    curl.exe -s -X POST http://127.0.0.1:8080/api/links -H "Content-Type: application/json" -d '{\"url\":\"https://example.com\",\"alias\":\"demo\"}'
+
+    curl.exe -i http://127.0.0.1:8080/demo             # redirect
+    curl.exe -s http://127.0.0.1:8080/api/links/demo/stats
+    curl.exe -s http://127.0.0.1:8080/health
+
+The `\"` escaping is for Windows PowerShell 5.1. In PowerShell 7.3 or later, write plain `"` inside the single quotes.
+
+### Brownfield: change the existing service
+
+This scenario adds an optional link lifetime and fixes a bug where the alias `health` was accepted but never redirected. It starts from the recorded greenfield code, so you don't need to run greenfield first. Stop the greenfield server (Ctrl+C) to free port 8080.
+
+    .\demo run brownfield                              # stops for design approval
+    .\demo approve brownfield design --by alice        # after reading artifacts\requirements.md and codebase.md
+    .\demo run brownfield                              # stops for release approval
+    .\demo approve brownfield release --by alice       # after reading artifacts\readiness.md
+    .\demo run brownfield                              # releases
+    .\demo status brownfield
+    .\demo serve brownfield                            # leave it running
+
+The artifacts are under `.orchestrator\brownfield`. In a second terminal:
+
+    # bug fix: "health" is now rejected (400, alias is reserved)
+    curl.exe -i -X POST http://127.0.0.1:8080/api/links -H "Content-Type: application/json" -d '{\"url\":\"https://example.com\",\"alias\":\"health\"}'
+
+    # new feature: a link that lives for 30 seconds
+    curl.exe -i -X POST http://127.0.0.1:8080/api/links -H "Content-Type: application/json" -d '{\"url\":\"https://example.com\",\"alias\":\"short\",\"ttlSeconds\":30}'
+
+    curl.exe -i http://127.0.0.1:8080/short            # 302 redirect
+    Start-Sleep 30
+    curl.exe -i http://127.0.0.1:8080/short            # 410, link has expired
+
+### Ambiguous: "Make the links safer."
+
+The requirement names no threat, so the point of this demo is that the pipeline states its interpretation and waits for a person to approve it. It starts from the recorded greenfield and brownfield code. Stop any server on port 8080 (Ctrl+C) first.
+
+    .\demo run ambiguous                               # stops for design approval
+    Get-Content .orchestrator\ambiguous\artifacts\requirements.md   # show the ambiguities and assumptions
+    .\demo approve ambiguous design --by alice
+    .\demo run ambiguous                               # stops for release approval
+    .\demo approve ambiguous release --by alice        # after reading artifacts\readiness.md
+    .\demo run ambiguous                               # releases
+    .\demo status ambiguous
+    .\demo serve ambiguous                             # leave it running
+
+In a second terminal:
+
+    # each of these is rejected with 400: local host, private address, numeric host, user information
+    curl.exe -i -X POST http://127.0.0.1:8080/api/links -H "Content-Type: application/json" -d '{\"url\":\"http://localhost/admin\"}'
+    curl.exe -i -X POST http://127.0.0.1:8080/api/links -H "Content-Type: application/json" -d '{\"url\":\"http://192.168.1.1\"}'
+    curl.exe -i -X POST http://127.0.0.1:8080/api/links -H "Content-Type: application/json" -d '{\"url\":\"http://2130706433\"}'
+    curl.exe -i -X POST http://127.0.0.1:8080/api/links -H "Content-Type: application/json" -d '{\"url\":\"https://bank.example@evil.example\"}'
+
+    # an ordinary URL still works, and the redirect sends Referrer-Policy: no-referrer
+    curl.exe -i -X POST http://127.0.0.1:8080/api/links -H "Content-Type: application/json" -d '{\"url\":\"https://example.com\",\"alias\":\"safe\"}'
+    curl.exe -i http://127.0.0.1:8080/safe
+
 ## Two agent modes
 
 - **replay** (default): each agent returns a stored output from `scenarios/<name>/recorded/`. Everything after the agents is real: the gates, compilation, the generated tests (run in a separate JVM), the smoke test of the release, approvals, audit log and metrics. The stored outputs were written by hand (by Claude, during development); they are fixtures, not captured model responses.
