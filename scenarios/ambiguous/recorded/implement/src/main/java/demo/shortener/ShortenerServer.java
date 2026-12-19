@@ -76,7 +76,9 @@ public final class ShortenerServer implements AutoCloseable {
         String path = exchange.getRequestURI().getPath();
         var stats = STATS.matcher(path);
         var redirect = REDIRECT.matcher(path);
-        if (path.equals("/health") && method.equals("GET")) {
+        if (ApiDocs.matches(path) && method.equals("GET")) {
+            ApiDocs.send(exchange, path);
+        } else if (path.equals("/health") && method.equals("GET")) {
             send(exchange, 200, Map.of("status", "up"));
         } else if (path.equals("/api/links") && method.equals("POST")) {
             create(exchange);

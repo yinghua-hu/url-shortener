@@ -18,7 +18,7 @@ final class LinkService {
     private static final Pattern ALIAS = Pattern.compile("[A-Za-z0-9_-]{3,32}");
 
     /** Paths the server routes itself; a link with one of these codes would be unreachable. */
-    private static final Set<String> RESERVED = Set.of("api", "health");
+    private static final Set<String> RESERVED = Set.of("api", "health", "swagger");
     private static final long MAX_TTL_SECONDS = 10L * 365 * 24 * 3600;
 
     private final LinkStore store;

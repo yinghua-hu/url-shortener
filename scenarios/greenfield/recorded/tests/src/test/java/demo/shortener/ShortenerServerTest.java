@@ -89,6 +89,14 @@ class ShortenerServerTest {
     }
 
     @Test
+    void servesSwaggerUiAndReservesItsPath() throws Exception {
+        var page = send("GET", "/swagger", null);
+        assertEquals(200, page.statusCode());
+        assertTrue(page.body().contains("SwaggerUIBundle"));
+        assertEquals(400, send("POST", "/api/links", "{\"url\":\"https://example.com\",\"alias\":\"swagger\"}").statusCode());
+    }
+
+    @Test
     void limitsCreateRate() throws Exception {
         for (int i = 0; i < 5; i++) {
             assertEquals(201, send("POST", "/api/links", "{\"url\":\"https://example.com\"}").statusCode());

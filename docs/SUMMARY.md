@@ -15,19 +15,19 @@ Each is run with `demo run <name>`; each uses the same graph and stops twice for
 - **Understanding.** The request names three undefined things (analytics, reliability, scope). The requirements stage lists them as ambiguities and proposes assumptions: analytics is a click count and last access time with no visitor data; reliability is durable storage, rate limiting and a health check; aliases yes, authentication no.
 - **Decomposition.** Seven tasks with dependencies (journal store and validation and rate limiter, then service, then server, then tests and docs), checked by a gate that each task depends only on earlier tasks.
 - **Orchestration.** Implementation, tests and docs run in parallel after the design is approved; verify and readiness are joins.
-- **Validation.** Policy checks, compilation, 4 tests in a separate JVM (create/redirect/count, restart after a torn write, bad input, rate limit), release smoke test.
+- **Validation.** Policy checks, compilation, 5 tests in a separate JVM (create/redirect/count, restart after a torn write, bad input, Swagger page, rate limit), release smoke test.
 
 ### Brownfield: "Optional link lifetime, and fix: alias `health` is accepted but never redirects."
 
 - **Codebase reasoning.** The codebase stage reads the starting files and reports which modules use which, the HTTP routes, the persistence format and the existing tests. The design uses it to name the impacted modules and data flow, and finds the root cause of the bug (the `/health` route is matched before the redirect pattern).
 - **Scope control.** Only `Link`, `LinkStore`, `LinkService`, `ShortenerServer`, the tests and the OpenAPI file change. The readiness report lists changed files against the starting code; `RateLimiter`, `UrlValidator` and `Main` are untouched.
 - **Compatibility.** A test writes a journal in the old format and checks it still loads. Change control stops tests from being removed.
-- **Validation.** 7 tests (the 4 originals still pass, 3 new).
+- **Validation.** 8 tests (the 5 originals still pass, 3 new).
 
 ### Ambiguous: "Make the links safer."
 
 - **Handling ambiguity.** The requirements stage does not guess silently. It lists who and what "safer" could mean, proposes one interpretation (refuse local, private and deceptive destinations; no-referrer redirects; no external reputation service) and the workflow **stops for approval of that interpretation** before any design exists. Rejected alternatives and their reasons are in the design.
-- **Validation.** 9 tests, including each form of local address (decimal, short, IPv6, `.local`) and `user@host` URLs.
+- **Validation.** 10 tests, including each form of local address (decimal, short, IPv6, `.local`) and `user@host` URLs.
 - **Stated limit.** Only the written host is checked, so a public name that resolves to a private address still passes.
 
 ## Failure behaviour demonstrated (tests in `SdlcScenariosTest`)

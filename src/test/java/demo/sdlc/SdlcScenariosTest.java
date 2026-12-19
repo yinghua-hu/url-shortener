@@ -75,7 +75,7 @@ class SdlcScenariosTest {
         assertEquals(Outcome.COMPLETED, drive("greenfield", Fault.NONE, "", true));
         assertEquals(2, count(Type.APPROVED));
         assertTrue(log.verify());
-        assertTrue(Bundle.report(state.stage("verify").output()).contains("4 tests passed"));
+        assertTrue(Bundle.report(state.stage("verify").output()).contains("5 tests passed"));
         assertTrue(Files.exists(dir.resolve("release/docs/openapi.yaml")));
     }
 
@@ -90,7 +90,7 @@ class SdlcScenariosTest {
         String readiness = Bundle.report(state.stage("readiness").output());
         assertTrue(readiness.contains("changed src/main/java/demo/shortener/LinkService.java"), readiness);
         assertFalse(readiness.contains("RateLimiter"), readiness);
-        assertTrue(Bundle.report(state.stage("verify").output()).contains("7 tests passed"));
+        assertTrue(Bundle.report(state.stage("verify").output()).contains("8 tests passed"));
         assertTrue(release("Link.java").contains("expiresAt"));
     }
 
@@ -101,7 +101,7 @@ class SdlcScenariosTest {
         assertTrue(requirements.contains("## Ambiguities") && requirements.contains("approve"), requirements);
 
         assertEquals(Outcome.COMPLETED, drive("ambiguous", Fault.NONE, "", true));
-        assertTrue(Bundle.report(state.stage("verify").output()).contains("9 tests passed"));
+        assertTrue(Bundle.report(state.stage("verify").output()).contains("10 tests passed"));
         assertTrue(release("UrlValidator.java").contains("isLocal"));
     }
 

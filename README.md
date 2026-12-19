@@ -61,6 +61,12 @@ In a second terminal, call the service:
 
 The `\"` escaping is for Windows PowerShell 5.1. In PowerShell 7.3 or later, write plain `"` inside the single quotes.
 
+### Swagger UI
+
+All three scenarios serve Swagger UI at http://127.0.0.1:8080/swagger, and the OpenAPI document at http://127.0.0.1:8080/openapi.yaml. Open the first in a browser while `serve` is running and use "Try it out" on the create, statistics and health operations. The redirect is easier to show with `curl` or the address bar. The page loads Swagger UI from unpkg.com, so it needs internet access.
+
+If you released a scenario before Swagger was added, delete `.orchestrator\<scenario>` and run it again. This also removes that scenario's saved links and audit log.
+
 ### Rate limit
 
 Creating links is limited per client address to a burst of 20, refilling at 5 per second. Redirects, statistics and health checks are not limited. With a server running, in the second terminal:

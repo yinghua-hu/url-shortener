@@ -31,6 +31,9 @@ final class LinkService {
             if (!ALIAS.matcher(alias).matches()) {
                 throw new IllegalArgumentException("alias must be 3 to 32 letters, digits, '-' or '_'");
             }
+            if (alias.equals("swagger")) {
+                throw new IllegalArgumentException("alias is reserved");
+            }
             Link link = new Link(alias, target, clock.millis(), 0, 0);
             if (!store.create(link)) {
                 throw new AliasTaken();

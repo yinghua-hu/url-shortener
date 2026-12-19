@@ -57,6 +57,11 @@ final class Build {
         }
         Path out = work.resolve("out");
         Files.createDirectories(out);
+        // The service serves its own API document, so it goes on the classpath next to the classes.
+        String apiDocument = files.get("docs/openapi.yaml");
+        if (apiDocument != null) {
+            Files.writeString(out.resolve("openapi.yaml"), apiDocument, StandardCharsets.UTF_8);
+        }
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         if (compiler == null) {
             throw new IllegalStateException("a JDK is required: no system Java compiler");
