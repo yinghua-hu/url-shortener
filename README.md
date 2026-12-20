@@ -65,7 +65,11 @@ The `\"` escaping is for Windows PowerShell 5.1. In PowerShell 7.3 or later, wri
 
 All three scenarios serve Swagger UI at http://127.0.0.1:8080/swagger, and the OpenAPI document at http://127.0.0.1:8080/openapi.yaml. Open the first in a browser while `serve` is running and use "Try it out" on the create, statistics and health operations. The redirect is easier to show with `curl` or the address bar. The page loads Swagger UI from unpkg.com, so it needs internet access.
 
-If you released a scenario before Swagger was added, delete `.orchestrator\<scenario>` and run it again. This also removes that scenario's saved links and audit log.
+`serve` runs the code in `.orchestrator\<scenario>\release`, which changes only when the scenario releases. If `/swagger` returns 404, that release was made before Swagger was added. Stop the server (Ctrl+C), set the old run aside, then repeat that scenario's run and approve steps below:
+
+    Rename-Item .orchestrator\brownfield brownfield.old    # or greenfield, ambiguous
+
+Renaming the folder is required: `run` on a finished scenario reuses every stage and leaves the old release in place. The old folder keeps the saved links and audit log. To bring the links back, copy `brownfield.old\data` into the new `.orchestrator\brownfield` before `serve`.
 
 ### Rate limit
 
