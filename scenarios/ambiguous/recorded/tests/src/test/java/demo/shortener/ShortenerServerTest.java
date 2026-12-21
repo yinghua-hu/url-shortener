@@ -29,11 +29,20 @@ class ShortenerServerTest {
 
     @BeforeEach
     void start() throws IOException {
+        UrlValidator.useResolver(host -> switch (host) {
+            case "rebind.example" -> new java.net.InetAddress[] {java.net.InetAddress.getByAddress(new byte[] {10, 0, 0, 5})};
+            case "mixed.example" -> new java.net.InetAddress[] {java.net.InetAddress.getByAddress(new byte[] {(byte) 93, (byte) 184, (byte) 216, 34}),
+                    java.net.InetAddress.getByAddress(new byte[] {127, 0, 0, 1})};
+            case "ula.example" -> new java.net.InetAddress[] {java.net.InetAddress.getByAddress(new byte[] {(byte) 0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1})};
+            case "nxdomain.example" -> throw new java.net.UnknownHostException(host);
+            default -> new java.net.InetAddress[] {java.net.InetAddress.getByAddress(new byte[] {(byte) 93, (byte) 184, (byte) 216, 34})};
+        });
         server = ShortenerServer.start(0, data, new RateLimiter(5, 0.001, Clock.systemUTC()), Clock.systemUTC());
     }
 
     @AfterEach
     void stop() {
+        UrlValidator.useResolver(null);
         server.close();
     }
 
@@ -166,5 +175,27 @@ class ShortenerServerTest {
         assertEquals(400, send("POST", "/api/links", "{\"url\":[\"https://example.com\"]}").statusCode());
         assertEquals(400, send("POST", "/api/links", "{\"url\":\"https://example.com\",\"alias\":12345}").statusCode());
         assertEquals(400, send("POST", "/api/links", "[]").statusCode());
+    }
+
+    @Test
+    void rejectsNamesThatResolveToPrivateAddresses() throws Exception {
+        for (String host : new String[] {"rebind.example", "mixed.example", "ula.example", "nxdomain.example"}) {
+            stop();
+            start(); // fresh rate limiter
+            assertEquals(400, send("POST", "/api/links", "{\"url\":\"https://" + host + "/x\"}").statusCode(), host);
+        }
+        assertEquals(201, send("POST", "/api/links", "{\"url\":\"https://public.example/x\"}").statusCode());
+    }
+
+    @Test
+    void classifiesAddresses() throws Exception {
+        for (String ip : new String[] {"0.0.0.0", "127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.0.1", "169.254.169.254",
+                "100.64.0.1", "198.18.0.1", "224.0.0.1", "255.255.255.255", "::1", "fe80::1", "fc00::1", "fd12::1",
+                "::ffff:10.0.0.1", "2001:db8::1"}) {
+            assertEquals(false, UrlValidator.isPublic(java.net.InetAddress.getByName(ip)), ip);
+        }
+        for (String ip : new String[] {"93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:2800:220:1::1"}) {
+            assertEquals(true, UrlValidator.isPublic(java.net.InetAddress.getByName(ip)), ip);
+        }
     }
 }

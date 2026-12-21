@@ -26,9 +26,9 @@ Each is run with `demo run <name>`; each uses the same graph and stops twice for
 
 ### Ambiguous: "Make the links safer."
 
-- **Handling ambiguity.** The requirements stage does not guess silently. It lists who and what "safer" could mean, proposes one interpretation (refuse local, private and deceptive destinations; no-referrer redirects; no external reputation service) and the workflow **stops for approval of that interpretation** before any design exists. Rejected alternatives and their reasons are in the design.
-- **Validation.** 12 tests, including each form of local address (decimal, short, IPv6, `.local`) and `user@host` URLs. Responses carry `Cache-Control: no-store` and a restrictive CSP, and non-string JSON fields are refused rather than coerced.
-- **Stated limit.** Only the written host is checked, so a public name that resolves to a private address still passes.
+- **Handling ambiguity.** The requirements stage does not guess silently. It lists who and what "safer" could mean, proposes one interpretation (refuse local, private and deceptive destinations, including names that resolve to private addresses; no-referrer redirects; no external reputation service) and the workflow **stops for approval of that interpretation** before any design exists. Rejected alternatives and their reasons are in the design.
+- **Validation.** 14 tests, including each form of local address (decimal, short, IPv6, `.local`) and `user@host` URLs. Responses carry `Cache-Control: no-store` and a restrictive CSP, and non-string JSON fields are refused rather than coerced.
+- **Stated limit.** Host names are resolved at creation time (3 s limit) and refused if any address is private, loopback, link-local, CGNAT or otherwise non-public, or if the name does not resolve. DNS can change afterwards, so this is a filter at creation, not a guarantee at click time.
 
 ## Failure behaviour demonstrated (tests in `SdlcScenariosTest`)
 
@@ -71,4 +71,4 @@ Each is run with `demo run <name>`; each uses the same graph and stops twice for
 - A changed agent or gate with unchanged inputs does not trigger a rerun.
 - A failed `verify` (tests failing) fails the run; there is no automatic repair loop back to `implement` after tests fail. Compilation failures are repaired in `implement` because that gate is in the stage.
 - Rate limiting is per source address in one process.
-- Not built: authentication, link deletion, journal compaction, DNS-aware URL checks, a web UI.
+- Not built: authentication, link deletion, journal compaction, a web UI.

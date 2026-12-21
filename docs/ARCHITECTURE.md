@@ -52,6 +52,7 @@ Every step is written to a hash-chained audit log. Metrics (stage success rate, 
 ## Policy guardrails (`Policy`)
 
 - **Security**: no secrets (cloud, Slack, Google, JWT and private-key patterns, credential assignments); none of `Runtime.getRuntime`, `ProcessBuilder`, reflection, `java.lang.invoke`, `ClassLoader`, `ServiceLoader`, `Unsafe`, `javax.script/tools/naming`, `System.exit/getenv/load/setProperty`. Source is checked after comments and spacing around dots are removed, and unicode escapes are rejected, so a name cannot be split or encoded to slip past. Main code may not open sockets or HTTP clients (tests may, to call the service). Generated code never sees secrets (its JVM runs with variables matching `KEY/TOKEN/SECRET/PASSWORD/AUTH/COOKIE/SESSION/AWS_/GITHUB/ANTHROPIC` removed) and has a heap cap. Files read back from disk are never followed through symlinks.
+- **Link safety (shortener, not the gate)**: host names are resolved at creation and refused if any address is non-public; see `UrlValidator`.
 - **Compliance**: the HTTP server must be created on an explicit loopback address (`new InetSocketAddress("127.0.0.1", port)`); a mention elsewhere does not count; no visitor data is stored (a design assumption checked by review, not by a rule).
 - **Change control**: an agent may only write under its stage's folder; paths cannot escape it; only JDK, Jackson and JUnit may be imported (no new dependencies); a change may not reduce the number of `@Test` methods in a file; the file count and size are capped.
 

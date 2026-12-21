@@ -126,7 +126,7 @@ The requirement names no threat, so the point of this demo is that the pipeline 
 
 In a second terminal:
 
-    # each of these is rejected with 400: local host, private address, numeric host, user information
+    # each of these is rejected with 400: local host, private address, numeric host, user information, or a name that resolves to a private address
     curl.exe -i -X POST http://127.0.0.1:8080/api/links -H "Content-Type: application/json" -d '{\"url\":\"http://localhost/admin\"}'
     curl.exe -i -X POST http://127.0.0.1:8080/api/links -H "Content-Type: application/json" -d '{\"url\":\"http://192.168.1.1\"}'
     curl.exe -i -X POST http://127.0.0.1:8080/api/links -H "Content-Type: application/json" -d '{\"url\":\"http://2130706433\"}'

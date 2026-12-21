@@ -101,7 +101,7 @@ class SdlcScenariosTest {
         assertTrue(requirements.contains("## Ambiguities") && requirements.contains("approve"), requirements);
 
         assertEquals(Outcome.COMPLETED, drive("ambiguous", Fault.NONE, "", true));
-        assertTrue(Bundle.report(state.stage("verify").output()).contains("12 tests passed"));
+        assertTrue(Bundle.report(state.stage("verify").output()).contains("14 tests passed"));
         assertTrue(release("UrlValidator.java").contains("isLocal"));
     }
 
