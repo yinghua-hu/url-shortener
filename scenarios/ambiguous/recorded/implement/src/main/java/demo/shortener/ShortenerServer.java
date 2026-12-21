@@ -128,9 +128,21 @@ public final class ShortenerServer implements AutoCloseable {
         if (!noTtl && !(ttl.isIntegralNumber() && ttl.canConvertToLong())) {
             throw new IllegalArgumentException("ttlSeconds must be a whole number");
         }
-        Link link = links.create(request.path("url").asText(null), request.path("alias").asText(null),
+        Link link = links.create(text(request, "url"), text(request, "alias"),
                 noTtl ? null : ttl.asLong());
         send(exchange, 201, view(link));
+    }
+
+    /** A string field, or null when absent. Numbers, objects and arrays are refused, not coerced. */
+    private static String text(JsonNode request, String field) {
+        JsonNode value = request.path(field);
+        if (value.isMissingNode() || value.isNull()) {
+            return null;
+        }
+        if (!value.isTextual()) {
+            throw new IllegalArgumentException(field + " must be a string");
+        }
+        return value.asText();
     }
 
     private static Map<String, Object> view(Link link) {
@@ -153,6 +165,9 @@ public final class ShortenerServer implements AutoCloseable {
         byte[] bytes = JSON.writeValueAsBytes(body);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
         exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+        // API answers are never cached and can never be rendered or framed as a page.
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        exchange.getResponseHeaders().set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
         exchange.sendResponseHeaders(status, bytes.length);
         exchange.getResponseBody().write(bytes);
     }

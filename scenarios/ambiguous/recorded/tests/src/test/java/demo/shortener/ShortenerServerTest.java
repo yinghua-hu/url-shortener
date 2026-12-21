@@ -149,4 +149,22 @@ class ShortenerServerTest {
         assertEquals(429, limited.statusCode());
         assertTrue(limited.headers().firstValue("Retry-After").isPresent());
     }
+
+    @Test
+    void apiAnswersCannotBeCachedOrRendered() throws Exception {
+        var created = send("POST", "/api/links", "{\"url\":\"https://example.com\",\"alias\":\"cachetest\"}");
+        for (var response : java.util.List.of(created, send("GET", "/api/links/cachetest/stats", null),
+                send("GET", "/nope-nope", null))) {
+            assertEquals("no-store", response.headers().firstValue("Cache-Control").orElseThrow());
+            assertTrue(response.headers().firstValue("Content-Security-Policy").orElseThrow().contains("default-src 'none'"));
+        }
+    }
+
+    @Test
+    void refusesNonStringFieldsInsteadOfCoercingThem() throws Exception {
+        assertEquals(400, send("POST", "/api/links", "{\"url\":123}").statusCode());
+        assertEquals(400, send("POST", "/api/links", "{\"url\":[\"https://example.com\"]}").statusCode());
+        assertEquals(400, send("POST", "/api/links", "{\"url\":\"https://example.com\",\"alias\":12345}").statusCode());
+        assertEquals(400, send("POST", "/api/links", "[]").statusCode());
+    }
 }

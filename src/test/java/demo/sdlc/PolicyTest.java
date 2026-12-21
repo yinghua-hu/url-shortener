@@ -66,6 +66,49 @@ class PolicyTest {
     }
 
     @Test
+    void rejectsForbiddenApisHiddenByEscapesCommentsOrSpacing() {
+        for (String code : List.of(
+                "class A { void f() { \\u0052untime.getRuntime(); } }",
+                "class A { void f() { Runtime /* x */ . getRuntime(); } }",
+                "class A { void f() { Runtime\n  .getRuntime(); } }",
+                "class A { void f() { java.lang.invoke.MethodHandles.lookup(); } }",
+                "class A { void f() { System.setProperty(\"a\", \"b\"); } }")) {
+            assertTrue(check(Map.of(), one("A.java", code)).stream().anyMatch(p -> p.startsWith("security")), code);
+        }
+    }
+
+    @Test
+    void rejectsOutboundNetworkCallsInMainCodeButNotInTests() {
+        String client = "import java.net.http.HttpClient;\nclass A { Object c = HttpClient.newHttpClient(); }";
+        assertTrue(check(Map.of(), one("A.java", client)).stream().anyMatch(p -> p.contains("outbound")));
+        assertTrue(check(Map.of(), one("S.java", "class S { Object s = new java.net.Socket(); }")).stream()
+                .anyMatch(p -> p.contains("outbound")));
+        assertEquals(List.of(), Policy.violations(Map.of(), Map.of(Sdlc.TEST + "T.java", client), List.of(Sdlc.TEST)));
+    }
+
+    @Test
+    void loopbackBindMustBeTheAddressPassedToTheServer() {
+        // A mention of the address elsewhere (a comment) must not satisfy the check.
+        String sneaky = "class S { // 127.0.0.1\n void f() { HttpServer.create(new InetSocketAddress(port), 0); } }";
+        assertTrue(check(Map.of(), one("S.java", sneaky)).stream().anyMatch(p -> p.contains("loopback")));
+        String wildcard = "class S { void f() { HttpServer.create(new InetSocketAddress(\"0.0.0.0\", 80), 0); } }";
+        assertTrue(check(Map.of(), one("S.java", wildcard)).stream().anyMatch(p -> p.contains("loopback")));
+        for (String ok : List.of("new InetSocketAddress(\"127.0.0.1\", port)",
+                "new InetSocketAddress(InetAddress.getLoopbackAddress(), port)")) {
+            assertEquals(List.of(), check(Map.of(), one("S.java",
+                    "class S { void f() { HttpServer.create(" + ok + ", 0); } }")));
+        }
+    }
+
+    @Test
+    void rejectsMoreKindsOfSecret() {
+        for (String secret : List.of("xoxb-1234567890-abcdef", "AIza" + "A".repeat(35),
+                "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc_def-ghi")) {
+            assertTrue(check(Map.of(), one("A.java", "// " + secret)).stream().anyMatch(p -> p.contains("secret")), secret);
+        }
+    }
+
+    @Test
     void emptyChangeIsRejected() {
         assertEquals(List.of("change is empty"), check(Map.of(), Map.of()));
     }

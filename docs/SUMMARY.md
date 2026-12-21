@@ -27,7 +27,7 @@ Each is run with `demo run <name>`; each uses the same graph and stops twice for
 ### Ambiguous: "Make the links safer."
 
 - **Handling ambiguity.** The requirements stage does not guess silently. It lists who and what "safer" could mean, proposes one interpretation (refuse local, private and deceptive destinations; no-referrer redirects; no external reputation service) and the workflow **stops for approval of that interpretation** before any design exists. Rejected alternatives and their reasons are in the design.
-- **Validation.** 10 tests, including each form of local address (decimal, short, IPv6, `.local`) and `user@host` URLs.
+- **Validation.** 12 tests, including each form of local address (decimal, short, IPv6, `.local`) and `user@host` URLs. Responses carry `Cache-Control: no-store` and a restrictive CSP, and non-string JSON fields are refused rather than coerced.
 - **Stated limit.** Only the written host is checked, so a public name that resolves to a private address still passes.
 
 ## Failure behaviour demonstrated (tests in `SdlcScenariosTest`)

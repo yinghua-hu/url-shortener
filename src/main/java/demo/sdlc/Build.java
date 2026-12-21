@@ -34,7 +34,7 @@ import java.util.stream.Stream;
 final class Build {
     private static final Pattern SUCCESSFUL = Pattern.compile("(\\d+) tests successful");
     private static final Pattern FAILED = Pattern.compile("(\\d+) tests failed");
-    private static final Pattern SECRET_ENV = Pattern.compile("(?i).*(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|ANTHROPIC).*");
+    private static final Pattern SECRET_ENV = Pattern.compile("(?i).*(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE|SESSION|ANTHROPIC|AWS_|GITHUB|GH_|NPM_).*");
     private static final Duration TEST_TIMEOUT = Duration.ofSeconds(180);
 
     private Build() {
@@ -103,7 +103,7 @@ final class Build {
         try {
             Path out = compile(files, true, work);
             Path log = work.resolve("test-output.txt");
-            Process process = java(work, log, List.of("-cp", out + File.pathSeparator + classpath(),
+            Process process = java(work, log, List.of("-Xmx512m", "-XX:+ExitOnOutOfMemoryError", "-cp", out + File.pathSeparator + classpath(),
                     "org.junit.platform.console.ConsoleLauncher", "execute", "--scan-classpath", out.toString(),
                     "--disable-banner", "--disable-ansi-colors", "--details=summary", "--fail-if-no-tests"));
             if (!process.waitFor(TEST_TIMEOUT.toSeconds(), TimeUnit.SECONDS)) {
@@ -186,7 +186,7 @@ final class Build {
     private static Process start(Path out, int port, Path data, ProcessBuilder.Redirect output) throws IOException {
         var command = new ArrayList<String>();
         command.add(javaBinary());
-        command.addAll(List.of("-cp", out + File.pathSeparator + classpath(),
+        command.addAll(List.of("-Xmx256m", "-XX:+ExitOnOutOfMemoryError", "-cp", out + File.pathSeparator + classpath(),
                 "demo.shortener.Main", "--port", String.valueOf(port), "--data", data.toString()));
         var builder = new ProcessBuilder(command).redirectErrorStream(true);
         builder.environment().keySet().removeIf(name -> SECRET_ENV.matcher(name).matches());
